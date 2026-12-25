@@ -21,6 +21,12 @@ The expanded fictional city uses selected buildings from Quaternius Downtown Cit
 
 The city uses procedural paving, asphalt, brick and stucco maps with bumped materials, higher-resolution shadows, smoother camera follow and a refined daylight balance.
 
+## Public multiplayer
+
+The repository includes a Render Blueprint (`render.yaml`) for a free Node/WebSocket service. Deploy the Blueprint from the repository in Render to get a public multiplayer URL; its free instance may sleep while idle. On static previews the game runs offline and shows its connection status.
+
+The city includes ten animated residents and enterable cafe, bank, supermarket, pharmacy, cinema and library interiors. Press **E** near a resident or a marked building; inside, use **E** at the entrance to leave.
+
 ## Run
 
 ```sh
