@@ -1,0 +1,24 @@
+LUNA Life Simulator - third-party asset credits
+
+Quaternius Universal Base Characters (Superhero)
+  Male.glb, Female.glb, Hairs.glb
+  Source: https://github.com/Opsykmedia/krachtlog-assets
+  License: CC0 1.0 Universal
+
+Quaternius Universal Animation Library
+  Animations.glb (selected clips extracted from UAL1.glb)
+  Source: https://github.com/tilakpatell/tilakverse-assets
+  License: CC0 1.0 Universal
+
+Quaternius Downtown City MegaKit
+  Building_Large_2.gltf, Building_Medium_2_001.gltf, Building_Small_1.gltf
+  Source: https://github.com/tilakpatell/tilakverse-assets
+  License: CC0 1.0 Universal
+  The model materials were simplified for browser performance.
+
+Mint Free Animated 3D Characters
+  GamerGirl.glb, Soldier.glb
+  Source: https://github.com/mintdotgg/free-animated-3d-characters
+  License: CC0 1.0 Universal
+  Each character includes 20 animation clips. Models are AI-generated; motions
+  are from the CC0 Mesh2Motion collection.

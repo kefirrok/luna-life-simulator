@@ -8,7 +8,7 @@ const httpServer = createServer(app);
 const vite = await createViteServer({ server: { middlewareMode: true }, appType: "spa" });
 app.use(vite.middlewares);
 
-type Player = { id: string; name: string; appearance: unknown; position: number[]; rotation: number; chat?: string };
+type Player = { id: string; name: string; appearance: unknown; position: number[]; rotation: number; action?: string; chat?: string };
 const players = new Map<string, Player>();
 const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
 
@@ -26,6 +26,7 @@ wss.on("connection", (socket) => {
       p.position = data.position;
       p.rotation = data.rotation;
       p.appearance = data.appearance;
+      p.action = data.action;
     }
     if (data.type === "chat" && players.has(id)) {
       const p = players.get(id)!;
