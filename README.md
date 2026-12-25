@@ -13,6 +13,14 @@ The included free packs are stylized game characters, not photorealistic scans. 
 
 The expanded fictional city uses selected buildings from Quaternius Downtown City MegaKit (CC0) alongside the courtyard, with a bank, supermarket, pharmacy, cinema, library, park and station. Use the **Город** button to set a waypoint and **E** near a place to interact. The source building materials were simplified to keep downloads light.
 
+## Controls and world physics
+
+- **WASD** moves relative to the camera; physical key codes make it work with either keyboard layout. Movement accelerates and eases to a stop instead of snapping.
+- **Shift** runs, **Space** jumps with gravity, and **C/Ctrl** crouches. Mouse drag or **Q/R** rotates the camera; the wheel zooms.
+- Buildings, the fountain, trees, lamps, benches and planters block movement. Low obstacles can be jumped over and landed on; roads and patio surfaces are aligned with the ground.
+
+The city uses procedural paving, asphalt, brick and stucco maps with bumped materials, higher-resolution shadows, smoother camera follow and a refined daylight balance.
+
 ## Run
 
 ```sh
