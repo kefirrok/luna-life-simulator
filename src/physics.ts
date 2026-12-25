@@ -27,6 +27,35 @@ function overlaps(
   return dx * dx + dz * dz < radius * radius;
 }
 
+function penetration(
+  x: number,
+  z: number,
+  collider: WorldCollider,
+  radius: number,
+): number {
+  if (collider.type === "circle") {
+    return Math.max(0, radius + collider.radius - Math.hypot(x - collider.x, z - collider.z));
+  }
+
+  const nearestX = Math.max(collider.minX, Math.min(x, collider.maxX));
+  const nearestZ = Math.max(collider.minZ, Math.min(z, collider.maxZ));
+  return Math.max(0, radius - Math.hypot(x - nearestX, z - nearestZ));
+}
+
+function blocksMovement(
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  collider: WorldCollider,
+  radius: number,
+  feetY: number,
+): boolean {
+  if (!overlaps(toX, toZ, collider, radius, feetY)) return false;
+  if (!overlaps(fromX, fromZ, collider, radius, feetY)) return true;
+  return penetration(toX, toZ, collider, radius) >= penetration(fromX, fromZ, collider, radius);
+}
+
 export function getLandingHeight(
   position: HorizontalPosition,
   colliders: WorldCollider[],
@@ -56,10 +85,10 @@ export function moveWithCollisions(
   let z = position.z;
 
   const nextX = x + delta.x;
-  if (!colliders.some(collider => overlaps(nextX, z, collider, radius, feetY))) x = nextX;
+  if (!colliders.some(collider => blocksMovement(x, z, nextX, z, collider, radius, feetY))) x = nextX;
 
   const nextZ = z + delta.z;
-  if (!colliders.some(collider => overlaps(x, nextZ, collider, radius, feetY))) z = nextZ;
+  if (!colliders.some(collider => blocksMovement(x, z, x, nextZ, collider, radius, feetY))) z = nextZ;
 
   return { x, z };
 }

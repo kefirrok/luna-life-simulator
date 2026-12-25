@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { recolorCharacterAtlasPixels, type CharacterGender, type CharacterPack } from "./appearance";
 import { getLandingHeight, moveWithCollisions, type WorldCollider } from "./physics";
 import "./style.css";
 
@@ -210,7 +211,7 @@ for(const spec of cityKitBuildings){
     model.traverse((object:any)=>{
       if(!object.isMesh)return;
       object.castShadow=true;object.receiveShadow=true;
-      const apply=(source:THREE.Material)=>{const material=source.clone() as THREE.MeshStandardMaterial;material.color.set(buildingColors[source.name]||"#b99c7f");if(buildingMaps[source.name])material.map=buildingMaps[source.name];if(source.name==="MI_Glass"){material.transparent=true;material.opacity=.72;material.roughness=.16;material.metalness=.08}if(source.name.startsWith("MI_FakeInterior")){material.emissive.set("#f2ae57");material.emissiveIntensity=.5}return material};
+      const apply=(source:THREE.Material)=>{const material=source.clone() as THREE.MeshStandardMaterial;material.color.set(buildingColors[source.name]||"#ffffff");if(!material.map&&buildingMaps[source.name])material.map=buildingMaps[source.name];if(source.name==="MI_Glass"){material.transparent=true;material.opacity=.72;material.roughness=.16;material.metalness=.08}if(source.name.startsWith("MI_FakeInterior")){material.emissive.set("#f2ae57");material.emissiveIntensity=.5}return material};
       object.material=Array.isArray(object.material)?object.material.map(apply):apply(object.material);
     });
     scene.add(model);
@@ -236,15 +237,17 @@ for(const x of [-5,-1,3])for(const z of [-6,-9])addCircleCollider(x,z,.92,.95);
 
 // Fountain
 cylinder(5,5.5,.8,mat("#9b9b8c"),0,.4,2,48);cylinder(4.25,4.25,.25,mat("#d4cfb7"),0,.88,2,48);cylinder(3.65,3.65,.08,new THREE.MeshPhysicalMaterial({color:"#75aeb2",roughness:.12,transparent:true,opacity:.78}),0,1.02,2,48);
-addCircleCollider(0,2,5.2,4.1);
+addCircleCollider(0,2,5.5,4.1);
 cylinder(.55,.9,2.8,mat("#aaa99a"),0,2.35,2,36);cylinder(1.5,1.8,.45,mat("#aaa99a"),0,3.48,2,36);
 const waterParticles:THREE.Mesh[]=[];for(let i=0;i<18;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(.05,8,8),new THREE.MeshBasicMaterial({color:"#bce3df"}));p.position.set((Math.random()-.5)*2.3,3.5+(Math.random()*1),2+(Math.random()*2.3));p.userData={a:Math.random()*Math.PI*2,s:.3+Math.random()*.3};scene.add(p);waterParticles.push(p)}
 
 function tree(x:number,z:number,s=1){
   cylinder(.25,.38,3.4*s,mat("#6d4a32"),x,1.7*s,z,12);
   const crown=new THREE.Mesh(new THREE.SphereGeometry(1.8*s,24,16),mat("#567a4e",.9));crown.position.set(x,4*s,z);crown.castShadow=true;scene.add(crown);
-  for(let i=0;i<5;i++){const leaf=new THREE.Mesh(new THREE.SphereGeometry(.95*s,16,12),mat(i%2?"#6d9658":"#7d9d62",.9));leaf.position.set(x+(Math.random()-.5)*2.2*s,4.3*s+(Math.random()-.5)*1.1*s,z+(Math.random()-.5)*2.2*s);leaf.castShadow=true;scene.add(leaf)}
-  addCircleCollider(x,z,.78*s,3.6*s);
+  for(const [dx,dy,dz,color] of [[-.72,.05,.42,"#6d9658"],[.68,.2,-.4,"#7d9d62"],[.05,.72,.12,"#648555"]] as const){
+    const leaf=new THREE.Mesh(new THREE.SphereGeometry(.82*s,20,14),mat(color,.9));leaf.position.set(x+dx*s,4*s+dy*s,z+dz*s);leaf.scale.set(1.15,.8,1);leaf.castShadow=true;scene.add(leaf);
+  }
+  addCircleCollider(x,z,1.35*s,4.8*s);
 }
 [-29,-20,12,29].forEach((x,i)=>tree(x,i%2?-3:21,i%2?1.15:.95));[-25,27].forEach(x=>tree(x,-24,1.2));
 
@@ -267,7 +270,43 @@ let mixer:THREE.AnimationMixer|undefined, actions:Record<string,THREE.AnimationA
 let quaterniusClips:THREE.AnimationClip[]=[];
 let characterLoadId=0,crouching=false;
 const characterRoots:Record<string,string>={quaternius:"./models/quaternius/",mint:"./models/mint/"};
-function characterColor(appearance:any){return new THREE.Color(appearance.outfit).lerp(new THREE.Color(appearance.skin),.18)}
+type CharacterPalette={pack?:string;gender?:string;outfit?:string;skin?:string;hair?:string;eyes?:string;age?:number};
+const atlasVariants=new WeakMap<THREE.Texture,Map<string,THREE.Texture>>();
+function recoloredAtlas(source:THREE.Texture,palette:CharacterPalette){
+  const pack:CharacterPack=palette.pack==="mint"?"mint":"quaternius";
+  const gender:CharacterGender=palette.gender==="man"?"man":"woman";
+  const outfit=palette.outfit||defaultAppearance.outfit,skin=palette.skin||defaultAppearance.skin;
+  let variants=atlasVariants.get(source);if(!variants){variants=new Map();atlasVariants.set(source,variants)}
+  const key=`${pack}:${gender}:${outfit}:${skin}`;
+  const cached=variants.get(key);if(cached)return cached;
+  const image=source.image as CanvasImageSource&{width:number;height:number};
+  if(!image.width||!image.height)throw new Error(`Character atlas ${source.name} has no image dimensions`);
+  const scale=Math.min(1,1024/image.width,1024/image.height);
+  const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+  const context=canvas.getContext("2d");
+  if(!context)throw new Error("Unable to create a canvas for character clothing");
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  const imageData=context.getImageData(0,0,canvas.width,canvas.height);
+  imageData.data.set(recolorCharacterAtlasPixels(imageData.data,outfit,skin,pack,gender));
+  context.putImageData(imageData,0,0);
+  const texture=source.clone();texture.name=`${source.name} ${key}`;texture.image=canvas;texture.needsUpdate=true;
+  variants.set(key,texture);return texture;
+}
+function applyCharacterPalette(material:THREE.Material,palette:CharacterPalette){
+  const textured=material as THREE.MeshStandardMaterial;
+  const name=material.name.toLowerCase();
+  if(name.includes("hair")){
+    const hairColor=new THREE.Color(palette.hair||defaultAppearance.hair);
+    if((palette.age||28)>60)hairColor.lerp(new THREE.Color("#b9b8b3"),((palette.age||28)-60)/40);
+    textured.color.copy(hairColor);
+  }else if(name.includes("eye"))textured.color.set(palette.eyes||defaultAppearance.eyes);
+  else if(textured.map){
+    const original=textured.userData.lunaOriginalMap as THREE.Texture|undefined||textured.map;
+    textured.userData.lunaOriginalMap=original;
+    textured.map=recoloredAtlas(original,palette);
+    textured.color.set("#ffffff");
+  }
+}
 const quaterniusAnimationPromise=loader.loadAsync("./models/quaternius/Animations.glb").then(gltf=>{
   quaterniusClips=gltf.animations;return quaterniusClips;
 }).catch(error=>{
@@ -371,13 +410,10 @@ function spawnNpcs(){
       model.traverse((object:any)=>{
         if(!object.isMesh)return;
         object.castShadow=false;object.receiveShadow=true;
+        const palette={pack:"quaternius",gender:seed.gender,outfit:seed.outfit,skin:seed.skin,hair:seed.hair,eyes:"#536d83",age:28};
         const recolor=(material:THREE.Material)=>{
           const clone=material.clone() as THREE.MeshStandardMaterial;
-          const name=clone.name.toLowerCase();
-          if(name.includes("hair"))clone.color.set(seed.hair);
-          else if(name.includes("skin"))clone.color.set(seed.skin);
-          else if(name.includes("eye"))clone.color.set("#536d83");
-          else if(clone.color)clone.color.copy(new THREE.Color(seed.outfit).lerp(new THREE.Color(seed.skin),.16));
+          applyCharacterPalette(clone,palette);
           return clone;
         };
         object.material=Array.isArray(object.material)?object.material.map(recolor):recolor(object.material);
@@ -419,16 +455,7 @@ function updateCharacterAppearance(root=characterModel){
     if(!object.isMesh)return;
     object.castShadow=true;object.receiveShadow=true;
     const materials=Array.isArray(object.material)?object.material:[object.material];
-    for(const material of materials){
-      if(!material?.color)continue;
-      if(material.name.toLowerCase().includes("hair")){
-        const hairColor=new THREE.Color(state.appearance.hair);
-        if(state.appearance.age>60)hairColor.lerp(new THREE.Color("#b9b8b3"),(state.appearance.age-60)/40);
-        material.color.copy(hairColor);
-      }
-      else if(material.name.toLowerCase().includes("eye"))material.color.set(state.appearance.eyes);
-      else material.color.copy(characterColor(state.appearance));
-    }
+    for(const material of materials)if(material?.color)applyCharacterPalette(material,state.appearance);
   });
 }
 
@@ -486,6 +513,23 @@ renderer.domElement.addEventListener("wheel",(e)=>{cameraDistance=THREE.MathUtil
 let vy=0,jumping=false;
 const horizontalVelocity=new THREE.Vector3();
 const playerRadius=.42;
+const personCollisionHeight=2.05;
+function otherCharacterColliders(space:string,exclude?:THREE.Object3D):WorldCollider[]{
+  const colliders:WorldCollider[]=[];
+  const localSpace=currentInteriorId||"city";
+  if(gameEntered&&localSpace===space&&exclude!==player){
+    colliders.push({type:"circle",x:player.position.x,z:player.position.z,radius:playerRadius,height:personCollisionHeight});
+  }
+  if(space==="city"){
+    for(const actor of npcs)if(actor.group!==exclude){
+      colliders.push({type:"circle",x:actor.group.position.x,z:actor.group.position.z,radius:.4,height:personCollisionHeight});
+    }
+  }
+  for(const group of remote.values())if(group!==exclude&&(group.userData.space||"city")===space){
+    colliders.push({type:"circle",x:group.position.x,z:group.position.z,radius:playerRadius,height:personCollisionHeight});
+  }
+  return colliders;
+}
 let stateTick=0;
 const timer=new THREE.Timer();
 timer.connect(document);
@@ -508,7 +552,9 @@ function animate(timestamp:number){
   horizontalVelocity.lerp(targetVelocity,1-Math.exp(-(hasInput?9:13)*dt));
   if(horizontalVelocity.lengthSq()<.0025)horizontalVelocity.set(0,0,0);
   const activeRoom=currentInteriorId?interiorRooms.get(currentInteriorId):undefined;
-  const activeColliders=activeRoom?.colliders||worldColliders;
+  const roomColliders=activeRoom?.colliders||worldColliders;
+  const roomSpace=currentInteriorId||"city";
+  const activeColliders=[...roomColliders,...otherCharacterColliders(roomSpace,player)];
   if(horizontalVelocity.lengthSq()>0){
     const deltaX=horizontalVelocity.x*dt,deltaZ=horizontalVelocity.z*dt;
     const destination=moveWithCollisions(player.position,{x:deltaX,z:deltaZ},activeColliders,playerRadius*(crouching?.88:1),player.position.y);
@@ -523,7 +569,7 @@ function animate(timestamp:number){
   }else playAction(jumping?"Jump":crouching?"Crouch":"Idle");
   const previousY=player.position.y;
   vy-=14*dt;player.position.y+=vy*dt;
-  const landingHeight=vy<0?getLandingHeight(player.position,activeColliders,playerRadius,previousY,player.position.y):undefined;
+  const landingHeight=vy<0?getLandingHeight(player.position,roomColliders,playerRadius,previousY,player.position.y):undefined;
   if(landingHeight!==undefined){player.position.y=landingHeight;vy=0;jumping=false}
   else if(player.position.y<0){player.position.y=0;vy=0;jumping=false}
   const target=player.position.clone().add(new THREE.Vector3(0,state.appearance.height/100*.62,0));
@@ -544,7 +590,8 @@ function animate(timestamp:number){
     const direction=waypoint.clone().sub(actor.group.position);direction.y=0;
     if(direction.length()<.3){actor.waypoint=(actor.waypoint+1)%actor.route.length;playNpcAction(actor,"Idle");continue}
     direction.normalize();
-    const next=moveWithCollisions(actor.group.position,{x:direction.x*1.05*dt,z:direction.z*1.05*dt},worldColliders,.4,0);
+    const npcColliders=[...worldColliders,...otherCharacterColliders("city",actor.group)];
+    const next=moveWithCollisions(actor.group.position,{x:direction.x*1.05*dt,z:direction.z*1.05*dt},npcColliders,.4,0);
     actor.group.position.x=next.x;actor.group.position.z=next.z;
     actor.group.rotation.y=Math.atan2(direction.x,direction.z);
     playNpcAction(actor,"Walking");
@@ -722,7 +769,8 @@ document.getElementById("appearanceName")!.addEventListener("input",()=>{state.a
 document.querySelectorAll("[data-dialogue]").forEach(b=>b.addEventListener("click",()=>{const key=b.getAttribute("data-dialogue")!;const effects:any={compliment:["love",3,"София: «Мне приятно слышать это»"],flirt:["interest",4,"София улыбнулась: «А ты смелый»"],coffee:["interest",5,"София: «С удовольствием зайдём к фонтану»"],talk:["trust",5,"София поделилась своим утром"],joke:["love",2,"София засмеялась"],apologize:["anger",-4,"София: «Принято. Давай начнём сначала»"]};const [stat,delta,text]=effects[key];(state.relations as any)[stat]+=delta;(state.relations as any)[stat]=Math.min(100,Math.max(0,(state.relations as any)[stat]));save();toast(text)}));
 
 const protocol=location.protocol==="https:"?"wss":"ws";
-const onlineEnabled=location.port==="5173"||location.hostname==="localhost"||location.hostname==="127.0.0.1"||location.hostname.includes("--5173.")||location.hostname.endsWith(".onrender.com");
+const localWebSocketPort=["5173","5174","5188"].includes(location.port);
+const onlineEnabled=(localWebSocketPort&&(location.hostname==="localhost"||location.hostname==="127.0.0.1"))||location.hostname.includes("--5173.")||location.hostname.endsWith(".onrender.com");
 let socket:WebSocket|undefined;
 let localPlayerId="";
 let reconnectTimer:number|undefined;
@@ -768,7 +816,7 @@ function loadRemoteModel(group:THREE.Group,playerData:any){
       if(object.isBone&&object.name.startsWith("clavicle_"))object.scale.x*=1+((Number(appearance.shoulders)||50)-50)/260;
       if(object.isBone&&object.name.startsWith("thigh_"))object.scale.x*=1+((Number(appearance.hips)||50)-50)/350;
       const materials=Array.isArray(object.material)?object.material:[object.material];
-      for(const material of materials){if(!material?.color)continue;const name=material.name.toLowerCase();if(name.includes("hair"))material.color.set(appearance.hair||"#241815");else if(name.includes("eye"))material.color.set(appearance.eyes||"#5a86a3");else material.color.copy(characterColor(appearance))}
+      for(const material of materials)if(material?.color)applyCharacterPalette(material,appearance);
     });
     group.add(model);group.userData.model=model;
     const mixer=new THREE.AnimationMixer(model);

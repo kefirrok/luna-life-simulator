@@ -16,6 +16,20 @@ test("blocks the player at round obstacles", () => {
   assert.ok(moved.z >= 2.5);
 });
 
+test("keeps character collision circles from overlapping", () => {
+  const resident: WorldCollider = { type: "circle", x: 1, z: 0, radius: 0.42, height: 1.8 };
+  const moved = moveWithCollisions({ x: 0, z: 0 }, { x: 1, z: 0 }, [resident], 0.42, 0);
+
+  assert.ok(Math.hypot(moved.x - resident.x, moved.z - resident.z) >= 0.84);
+});
+
+test("lets a character escape an existing overlap instead of trapping it", () => {
+  const resident: WorldCollider = { type: "circle", x: 0.65, z: 0, radius: 0.42, height: 1.8 };
+  const moved = moveWithCollisions({ x: 0, z: 0 }, { x: -0.2, z: 0 }, [resident], 0.42, 0);
+
+  assert.equal(moved.x, -0.2);
+});
+
 test("allows jumping over low obstacles but not through tall buildings", () => {
   const bench: WorldCollider = { type: "rect", minX: 2, maxX: 3, minZ: -1, maxZ: 1, height: 1 };
   assert.equal(
