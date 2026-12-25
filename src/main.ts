@@ -216,7 +216,7 @@ document.getElementById("appearanceName")!.addEventListener("change",applyAppear
 document.querySelectorAll("[data-dialogue]").forEach(b=>b.addEventListener("click",()=>{const key=b.getAttribute("data-dialogue")!;const effects:any={compliment:["love",3,"София: «Мне приятно слышать это»"],flirt:["interest",4,"София улыбнулась: «А ты смелый»"],coffee:["interest",5,"София: «С удовольствием зайдём к фонтану»"],talk:["trust",5,"София поделилась своим утром"],joke:["love",2,"София засмеялась"],apologize:["anger",-4,"София: «Принято. Давай начнём сначала»"]};const [stat,delta,text]=effects[key];(state.relations as any)[stat]+=delta;(state.relations as any)[stat]=Math.min(100,Math.max(0,(state.relations as any)[stat]));save();toast(text)}));
 
 const protocol=location.protocol==="https:"?"wss":"ws";
-const onlineEnabled=location.hostname==="127.0.0.1"||location.hostname==="localhost"||location.hostname.includes("--5173.");
+const onlineEnabled=location.port==="5173"||location.hostname.includes("--5173.");
 const socket:WebSocket|undefined=onlineEnabled?new WebSocket(`${protocol}://${location.host}/ws`):undefined;
 socket?.addEventListener("open",()=>socket.send(JSON.stringify({type:"join",name:state.name,appearance:state.appearance})));
 const remote=new Map<string,THREE.Group>();
