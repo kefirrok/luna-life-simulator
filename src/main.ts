@@ -215,10 +215,12 @@ document.getElementById("appearanceName")!.addEventListener("change",applyAppear
 
 document.querySelectorAll("[data-dialogue]").forEach(b=>b.addEventListener("click",()=>{const key=b.getAttribute("data-dialogue")!;const effects:any={compliment:["love",3,"София: «Мне приятно слышать это»"],flirt:["interest",4,"София улыбнулась: «А ты смелый»"],coffee:["interest",5,"София: «С удовольствием зайдём к фонтану»"],talk:["trust",5,"София поделилась своим утром"],joke:["love",2,"София засмеялась"],apologize:["anger",-4,"София: «Принято. Давай начнём сначала»"]};const [stat,delta,text]=effects[key];(state.relations as any)[stat]+=delta;(state.relations as any)[stat]=Math.min(100,Math.max(0,(state.relations as any)[stat]));save();toast(text)}));
 
-const protocol=location.protocol==="https:"?"wss":"ws";const socket=new WebSocket(`${protocol}://${location.host}/ws`);
-socket.addEventListener("open",()=>socket.send(JSON.stringify({type:"join",name:state.name,appearance:state.appearance})));
+const protocol=location.protocol==="https:"?"wss":"ws";
+const onlineEnabled=location.hostname==="127.0.0.1"||location.hostname==="localhost"||location.hostname.includes("--5173.");
+const socket:WebSocket|undefined=onlineEnabled?new WebSocket(`${protocol}://${location.host}/ws`):undefined;
+socket?.addEventListener("open",()=>socket.send(JSON.stringify({type:"join",name:state.name,appearance:state.appearance})));
 const remote=new Map<string,THREE.Group>();
-socket.addEventListener("message",(ev)=>{
+socket?.addEventListener("message",(ev)=>{
   let data:any;try{data=JSON.parse(ev.data)}catch{return}
   if(data.type==="players"){
     const ids=new Set(data.players.map((p:any)=>p.id));
@@ -233,10 +235,10 @@ socket.addEventListener("message",(ev)=>{
     });
   }
 });
-function sendState(){stateTick++;if(stateTick%20===0&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"state",position:[player.position.x,player.position.y,player.position.z],rotation:player.rotation.y,appearance:state.appearance}))}
+function sendState(){stateTick++;if(stateTick%20===0&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"state",position:[player.position.x,player.position.y,player.position.z],rotation:player.rotation.y,appearance:state.appearance}))}
 document.getElementById("chatSend")!.addEventListener("click",sendChat);
 document.getElementById("chatInput")!.addEventListener("keydown",(e)=>{if(e.key==="Enter")sendChat()});
-function sendChat(){const input=document.getElementById("chatInput") as HTMLInputElement;const text=input.value.trim();if(!text)return;document.getElementById("chatList")!.insertAdjacentHTML("beforeend",`<div class="message"><b>${state.name}</b><p>${text.replace(/[<>]/g,"")}</p></div>`);socket.readyState===WebSocket.OPEN&&socket.send(JSON.stringify({type:"chat",text}));input.value=""}
+function sendChat(){const input=document.getElementById("chatInput") as HTMLInputElement;const text=input.value.trim();if(!text)return;document.getElementById("chatList")!.insertAdjacentHTML("beforeend",`<div class="message"><b>${state.name}</b><p>${text.replace(/[<>]/g,"")}</p></div>`);if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"chat",text}));input.value=""}
 
 function updateBubbles(){
   remote.forEach(g=>{if(g.userData.bubble){const v=g.position.clone().add(new THREE.Vector3(0,3.7,0)).project(camera);const visible=v.z<1;g.userData.bubble.style.display=visible?"block":"none";g.userData.bubble.style.left=((v.x*.5+.5)*innerWidth)+"px";g.userData.bubble.style.top=((-.5*v.y+.5)*innerHeight)+"px"}});
